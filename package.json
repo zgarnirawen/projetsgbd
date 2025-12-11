@@ -1,0 +1,19 @@
+{
+  "name": "sgbd-delivery-app",
+  "version": "1.0.0",
+  "description": "Application de gestion des livraisons avec SGBD Oracle",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "node server/server.js",
+    "client": "cd client && npm start",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "install-all": "npm install && cd client && npm install"
+  },
+  "keywords": ["delivery", "management", "oracle", "react", "express"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
