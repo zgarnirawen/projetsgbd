@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Package, Truck, Users, Database, ShoppingCart, Plus, Edit, Trash2, Eye, LogIn, UserPlus, Key } from 'lucide-react';
+import { Package, Truck, Users, Database, ShoppingCart, Plus, Edit, Trash2, Eye, LogIn, UserPlus, Key, Code, Lock, Zap, List, Grid } from 'lucide-react';
 
 // Composants UI de base
 const Button = ({ children, onClick, variant = 'primary', className = '', disabled = false }) => {
@@ -560,6 +560,217 @@ const DeliveryManagementApp = () => {
     );
   };
 
+  // Schéma de la Base de Données
+  const SchemaView = () => {
+      packages: [],
+      views: [],
+      users: [],
+      triggers: [],
+      sequences: [],
+      indexes: []
+    });
+    const [loading, setLoading] = useState(false);
+    const [activeTab, setActiveTab] = useState('packages');
+
+    const fetchSchemaData = async () => {
+      setLoading(true);
+      try {
+        const endpoints = {
+          packages: '/api/schema/packages',
+          views: '/api/schema/views',
+          users: '/api/schema/users',
+          triggers: '/api/schema/triggers',
+          sequences: '/api/schema/sequences',
+          indexes: '/api/schema/indexes'
+        };
+
+        const data = {};
+        for (const [key, endpoint] of Object.entries(endpoints)) {
+          const response = await fetch(endpoint);
+          const result = await response.json();
+          data[key] = result[key] || [];
+        }
+        setSchemaData(data);
+      } catch (error) {
+        console.error('Erreur chargement schéma:', error);
+        showNotification('Erreur: Impossible de charger le schéma', 'error');
+      }
+      setLoading(false);
+    };
+
+    const tabConfig = [
+      { id: 'packages', label: 'Packages', icon: Code, color: 'bg-purple-100 text-purple-700', count: schemaData.packages.length },
+      { id: 'views', label: 'Vues', icon: Eye, color: 'bg-blue-100 text-blue-700', count: schemaData.views.length },
+      { id: 'users', label: 'Utilisateurs', icon: Users, color: 'bg-green-100 text-green-700', count: schemaData.users.length },
+      { id: 'triggers', label: 'Triggers', icon: Zap, color: 'bg-red-100 text-red-700', count: schemaData.triggers.length },
+      { id: 'sequences', label: 'Séquences', icon: List, color: 'bg-orange-100 text-orange-700', count: schemaData.sequences.length },
+      { id: 'indexes', label: 'Index', icon: Grid, color: 'bg-indigo-100 text-indigo-700', count: schemaData.indexes.length }
+    ];
+
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-bold text-gray-800">Schéma de la Base de Données</h1>
+          <Button onClick={fetchSchemaData} disabled={loading}>
+            {loading ? 'Chargement...' : 'Actualiser'}
+          </Button>
+        </div>
+
+        {/* Onglets */}
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {tabConfig.map(tab => {
+            const TabIcon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                  activeTab === tab.id
+                    ? `${tab.color} shadow-lg`
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                <TabIcon size={18} />
+                {tab.label}
+                <span className="bg-white bg-opacity-50 px-2 py-1 rounded text-xs font-bold">
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contenu des onglets */}
+        <Card>
+          {activeTab === 'packages' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-purple-700">Packages Oracle</h2>
+              {schemaData.packages.length === 0 ? (
+                <p className="text-gray-500">Aucun package trouvé</p>
+              ) : (
+                <div className="space-y-2">
+                  {schemaData.packages.map((pkg, idx) => (
+                    <div key={idx} className="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-500">
+                      <div className="font-bold text-purple-900">{pkg[0]}</div>
+                      <div className="text-sm text-purple-700">
+                        Type: {pkg[1]} | Status: {pkg[2]} | Créé: {new Date(pkg[3]).toLocaleDateString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'views' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-blue-700">Vues</h2>
+              {schemaData.views.length === 0 ? (
+                <p className="text-gray-500">Aucune vue trouvée</p>
+              ) : (
+                <div className="space-y-2">
+                  {schemaData.views.map((view, idx) => (
+                    <div key={idx} className="bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500">
+                      <div className="font-bold text-blue-900">{view[0]}</div>
+                      <details className="text-sm text-blue-700 mt-2">
+                        <summary className="cursor-pointer font-medium">Voir la définition</summary>
+                        <pre className="mt-2 bg-white p-2 rounded text-xs overflow-auto max-h-40">
+                          {view[1]}
+                        </pre>
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'users' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-green-700">Utilisateurs</h2>
+              {schemaData.users.length === 0 ? (
+                <p className="text-gray-500">Aucun utilisateur trouvé</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {schemaData.users.map((user, idx) => (
+                    <div key={idx} className="bg-green-50 p-4 rounded-lg border-l-4 border-green-500">
+                      <div className="font-bold text-green-900">{user[1]} {user[2]}</div>
+                      <div className="text-sm text-green-700 space-y-1">
+                        <div>Login: <span className="font-mono bg-white px-2 py-1 rounded">{user[3]}</span></div>
+                        <div>Poste: <span className="font-bold">{user[5]}</span></div>
+                        <div>Embauche: {new Date(user[4]).toLocaleDateString()}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'triggers' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-red-700">Triggers</h2>
+              {schemaData.triggers.length === 0 ? (
+                <p className="text-gray-500">Aucun trigger trouvé</p>
+              ) : (
+                <div className="space-y-2">
+                  {schemaData.triggers.map((trigger, idx) => (
+                    <div key={idx} className="bg-red-50 p-4 rounded-lg border-l-4 border-red-500">
+                      <div className="font-bold text-red-900">{trigger[0]}</div>
+                      <div className="text-sm text-red-700">
+                        Type: {trigger[1]} | Événement: {trigger[2]} | Table: {trigger[3]} | Status: {trigger[4]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'sequences' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-orange-700">Séquences</h2>
+              {schemaData.sequences.length === 0 ? (
+                <p className="text-gray-500">Aucune séquence trouvée</p>
+              ) : (
+                <div className="space-y-2">
+                  {schemaData.sequences.map((seq, idx) => (
+                    <div key={idx} className="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-500">
+                      <div className="font-bold text-orange-900">{seq[0]}</div>
+                      <div className="text-sm text-orange-700">
+                        Min: {seq[1]} | Max: {seq[2]} | Increment: {seq[3]} | Dernière: {seq[4]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'indexes' && (
+            <div>
+              <h2 className="text-xl font-bold mb-4 text-indigo-700">Index</h2>
+              {schemaData.indexes.length === 0 ? (
+                <p className="text-gray-500">Aucun index trouvé</p>
+              ) : (
+                <div className="space-y-2">
+                  {schemaData.indexes.map((idx_item, idx) => (
+                    <div key={idx} className="bg-indigo-50 p-4 rounded-lg border-l-4 border-indigo-500">
+                      <div className="font-bold text-indigo-900">{idx_item[0]}</div>
+                      <div className="text-sm text-indigo-700">
+                        Table: {idx_item[1]} | Colonne: {idx_item[2]} | Type: {idx_item[3]} | Unique: {idx_item[4]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+    );
+  };
+
   // Gestion des Articles
   const ArticlesView = () => {
     return (
@@ -658,7 +869,6 @@ const DeliveryManagementApp = () => {
 
   // Schéma de la Base de Données
   const SchemaView = () => {
-    const [schemaData, setSchemaData] = useState(null);
     const [packages, setPackages] = useState([]);
     const [triggers, setTriggers] = useState([]);
     const [views, setViews] = useState([]);

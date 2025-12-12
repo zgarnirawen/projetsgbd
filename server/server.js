@@ -47,6 +47,145 @@ app.get('/health', (req, res) => {
 // ROUTES - SCHÉMA DE BASE DE DONNÉES
 // ============================================================================
 
+// Récupérer les packages
+app.get('/api/schema/packages', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT object_name, object_type, status, created, last_ddl_time 
+       FROM user_objects 
+       WHERE object_type = 'PACKAGE'
+       ORDER BY object_name`
+    );
+    await connection.close();
+    
+    res.json({ packages: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les vues
+app.get('/api/schema/views', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT view_name, text 
+       FROM user_views 
+       ORDER BY view_name`
+    );
+    await connection.close();
+    
+    res.json({ views: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les utilisateurs avec privilèges
+app.get('/api/schema/users', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT idpers, nompers, prenompers, login, d_embauche, po.libelle as poste
+       FROM personnel p
+       JOIN postes po ON p.codeposte = po.codeposte
+       WHERE p.login NOT LIKE '%_INACTIF_%'
+       ORDER BY po.libelle, p.nompers`
+    );
+    await connection.close();
+    
+    res.json({ users: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les privilèges d'un utilisateur
+app.get('/api/schema/privileges/:username', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT table_name, privilege 
+       FROM user_tab_privs 
+       WHERE grantee = :username
+       ORDER BY table_name, privilege`,
+      { username: req.params.username.toUpperCase() }
+    );
+    await connection.close();
+    
+    res.json({ privileges: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les triggers
+app.get('/api/schema/triggers', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT trigger_name, trigger_type, triggering_event, table_name, status
+       FROM user_triggers
+       ORDER BY trigger_name`
+    );
+    await connection.close();
+    
+    res.json({ triggers: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les séquences
+app.get('/api/schema/sequences', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT sequence_name, min_value, max_value, increment_by, last_number
+       FROM user_sequences
+       ORDER BY sequence_name`
+    );
+    await connection.close();
+    
+    res.json({ sequences: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Récupérer les index
+app.get('/api/schema/indexes', async (req, res) => {
+  try {
+    if (!pool) return res.status(503).json({ error: 'BD non connectée' });
+    
+    const connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT index_name, table_name, column_name, index_type, uniqueness
+       FROM user_indexes i
+       LEFT JOIN user_ind_columns ic ON i.index_name = ic.index_name
+       ORDER BY index_name, column_position`
+    );
+    await connection.close();
+    
+    res.json({ indexes: result.rows || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Récupérer tous les packages Oracle
 app.get('/api/db/packages', async (req, res) => {
   let connection;
