@@ -44,6 +44,248 @@ app.get('/health', (req, res) => {
 });
 
 // ============================================================================
+// ROUTES - SCHÉMA DE BASE DE DONNÉES
+// ============================================================================
+
+// Récupérer tous les packages Oracle
+app.get('/api/db/packages', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT object_name, object_type, created, last_ddl_time, status
+       FROM user_objects
+       WHERE object_type = 'PACKAGE' OR object_type = 'PACKAGE BODY'
+       ORDER BY object_name`
+    );
+    
+    const packages = result.rows.map(row => ({
+      name: row[0],
+      type: row[1],
+      created: row[2],
+      modified: row[3],
+      status: row[4]
+    }));
+    
+    res.json(packages);
+  } catch (err) {
+    console.error('Erreur packages:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer tous les triggers
+app.get('/api/db/triggers', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT trigger_name, table_name, trigger_type, trigger_event, status, created
+       FROM user_triggers
+       ORDER BY trigger_name`
+    );
+    
+    const triggers = result.rows.map(row => ({
+      name: row[0],
+      table: row[1],
+      type: row[2],
+      event: row[3],
+      status: row[4],
+      created: row[5]
+    }));
+    
+    res.json(triggers);
+  } catch (err) {
+    console.error('Erreur triggers:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer toutes les vues
+app.get('/api/db/views', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT view_name, created
+       FROM user_views
+       ORDER BY view_name`
+    );
+    
+    const views = result.rows.map(row => ({
+      name: row[0],
+      created: row[1]
+    }));
+    
+    res.json(views);
+  } catch (err) {
+    console.error('Erreur vues:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer les détails d'une vue
+app.get('/api/db/views/:viewName', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT text FROM user_views WHERE view_name = :viewName`,
+      { viewName: req.params.viewName.toUpperCase() }
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Vue non trouvée' });
+    }
+    
+    res.json({
+      name: req.params.viewName,
+      sql: result.rows[0][0]
+    });
+  } catch (err) {
+    console.error('Erreur détails vue:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer les utilisateurs et leurs privilèges
+app.get('/api/db/users', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT username, created, lock_date, expiry_date
+       FROM dba_users
+       WHERE username NOT IN ('SYS','SYSTEM','XDB','APEX_PUBLIC_USER')
+       ORDER BY username`
+    );
+    
+    const users = result.rows.map(row => ({
+      username: row[0],
+      created: row[1],
+      locked: row[2] ? 'Oui' : 'Non',
+      expiry_date: row[3]
+    }));
+    
+    res.json(users);
+  } catch (err) {
+    // Si erreur d'accès, retourner les utilisateurs de la table personnel
+    try {
+      connection = await pool.getConnection();
+      const result = await connection.execute(
+        `SELECT p.login, p.nompers, p.prenompers, po.libelle as poste, p.d_embauche
+         FROM personnel p
+         JOIN postes po ON p.codeposte = po.codeposte
+         ORDER BY p.login`
+      );
+      
+      const users = result.rows.map(row => ({
+        username: row[0],
+        nom: row[1],
+        prenom: row[2],
+        poste: row[3],
+        date_embauche: row[4]
+      }));
+      
+      res.json(users);
+    } catch (err2) {
+      console.error('Erreur utilisateurs:', err2);
+      res.status(500).json({ success: false, message: err2.message });
+    } finally {
+      if (connection) await connection.close();
+    }
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer les privilèges d'un utilisateur
+app.get('/api/db/privileges/:username', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    const result = await connection.execute(
+      `SELECT privilege, admin_option FROM dba_sys_privs WHERE grantee = :username
+       UNION ALL
+       SELECT privilege, admin_option FROM dba_tab_privs WHERE grantee = :username`,
+      { username: req.params.username.toUpperCase() }
+    );
+    
+    const privileges = result.rows.map(row => ({
+      privilege: row[0],
+      admin_option: row[1]
+    }));
+    
+    res.json({
+      username: req.params.username,
+      privileges: privileges
+    });
+  } catch (err) {
+    console.error('Erreur privilèges:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// Récupérer les informations du schéma (tables, colonnes, contraintes)
+app.get('/api/db/schema', async (req, res) => {
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    
+    // Tables
+    const tablesResult = await connection.execute(
+      `SELECT table_name FROM user_tables ORDER BY table_name`
+    );
+    
+    const tables = tablesResult.rows.map(row => row[0]);
+    
+    // Créer une liste complète du schéma
+    const schema = {
+      tables: tables,
+      totalTables: tables.length,
+      packages: [],
+      views: [],
+      triggers: []
+    };
+    
+    // Packages
+    const pkgResult = await connection.execute(
+      `SELECT object_name FROM user_objects WHERE object_type = 'PACKAGE' ORDER BY object_name`
+    );
+    schema.packages = pkgResult.rows.map(row => row[0]);
+    
+    // Vues
+    const viewResult = await connection.execute(
+      `SELECT view_name FROM user_views ORDER BY view_name`
+    );
+    schema.views = viewResult.rows.map(row => row[0]);
+    
+    // Triggers
+    const trigResult = await connection.execute(
+      `SELECT trigger_name FROM user_triggers ORDER BY trigger_name`
+    );
+    schema.triggers = trigResult.rows.map(row => row[0]);
+    
+    res.json(schema);
+  } catch (err) {
+    console.error('Erreur schéma:', err);
+    res.status(500).json({ success: false, message: err.message });
+  } finally {
+    if (connection) await connection.close();
+  }
+});
+
+// ============================================================================
 // ROUTES - AUTHENTIFICATION
 // ============================================================================
 

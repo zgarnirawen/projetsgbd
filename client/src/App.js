@@ -656,6 +656,222 @@ const DeliveryManagementApp = () => {
     );
   };
 
+  // Schéma de la Base de Données
+  const SchemaView = () => {
+    const [schemaData, setSchemaData] = useState(null);
+    const [packages, setPackages] = useState([]);
+    const [triggers, setTriggers] = useState([]);
+    const [views, setViews] = useState([]);
+    const [users, setUsers] = useState([]);
+    const [activeTab, setActiveTab] = useState('schema');
+    const [loading, setLoading] = useState(false);
+
+    React.useEffect(() => {
+      loadSchemaData();
+    }, []);
+
+    const loadSchemaData = async () => {
+      setLoading(true);
+      try {
+        const [schemaRes, packagesRes, triggersRes, viewsRes, usersRes] = await Promise.all([
+          fetch('/api/db/schema'),
+          fetch('/api/db/packages'),
+          fetch('/api/db/triggers'),
+          fetch('/api/db/views'),
+          fetch('/api/db/users')
+        ]);
+
+        if (schemaRes.ok) setSchemaData(await schemaRes.json());
+        if (packagesRes.ok) setPackages(await packagesRes.json());
+        if (triggersRes.ok) setTriggers(await triggersRes.json());
+        if (viewsRes.ok) setViews(await viewsRes.json());
+        if (usersRes.ok) setUsers(await usersRes.json());
+      } catch (err) {
+        showNotification('Erreur chargement schéma: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    return (
+      <div>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold">Schéma de la Base de Données</h1>
+          <Button onClick={loadSchemaData}>Actualiser</Button>
+        </div>
+
+        <div className="flex gap-2 mb-6">
+          {['schema', 'packages', 'triggers', 'views', 'users'].map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 rounded-lg font-medium ${
+                activeTab === tab
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+              }`}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <Card><p className="text-center">Chargement...</p></Card>
+        ) : (
+          <>
+            {activeTab === 'schema' && schemaData && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <Card>
+                  <div className="text-center">
+                    <p className="text-3xl font-bold text-blue-600">{schemaData.totalTables}</p>
+                    <p className="text-gray-600">Tables</p>
+                  </div>
+                </Card>
+                <Card>
+                  <div className="text-center">
+                    <p className="text-3xl font-bold text-green-600">{schemaData.packages.length}</p>
+                    <p className="text-gray-600">Packages</p>
+                  </div>
+                </Card>
+                <Card>
+                  <div className="text-center">
+                    <p className="text-3xl font-bold text-purple-600">{schemaData.views.length}</p>
+                    <p className="text-gray-600">Vues</p>
+                  </div>
+                </Card>
+                <Card>
+                  <div className="text-center">
+                    <p className="text-3xl font-bold text-orange-600">{schemaData.triggers.length}</p>
+                    <p className="text-gray-600">Triggers</p>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {activeTab === 'packages' && (
+              <Card title="Packages Oracle">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Nom</th>
+                        <th className="px-4 py-2 text-left">Type</th>
+                        <th className="px-4 py-2 text-left">Statut</th>
+                        <th className="px-4 py-2 text-left">Créé</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {packages.map((pkg, idx) => (
+                        <tr key={idx} className="border-b hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">{pkg.name}</td>
+                          <td className="px-4 py-2">{pkg.type}</td>
+                          <td className="px-4 py-2">
+                            <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                              pkg.status === 'VALID' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                            }`}>
+                              {pkg.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 text-xs text-gray-600">{pkg.created}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
+            {activeTab === 'triggers' && (
+              <Card title="Triggers Oracle">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Nom</th>
+                        <th className="px-4 py-2 text-left">Table</th>
+                        <th className="px-4 py-2 text-left">Type</th>
+                        <th className="px-4 py-2 text-left">Événement</th>
+                        <th className="px-4 py-2 text-left">Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {triggers.map((trigger, idx) => (
+                        <tr key={idx} className="border-b hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">{trigger.name}</td>
+                          <td className="px-4 py-2">{trigger.table}</td>
+                          <td className="px-4 py-2">{trigger.type}</td>
+                          <td className="px-4 py-2">{trigger.event}</td>
+                          <td className="px-4 py-2">
+                            <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                              trigger.status === 'ENABLED' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {trigger.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
+            {activeTab === 'views' && (
+              <Card title="Vues Oracle">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Nom</th>
+                        <th className="px-4 py-2 text-left">Créée</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {views.map((view, idx) => (
+                        <tr key={idx} className="border-b hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">{view.name}</td>
+                          <td className="px-4 py-2 text-xs text-gray-600">{view.created}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
+            {activeTab === 'users' && (
+              <Card title="Utilisateurs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Identifiant</th>
+                        <th className="px-4 py-2 text-left">Nom</th>
+                        <th className="px-4 py-2 text-left">Poste</th>
+                        <th className="px-4 py-2 text-left">Date d'embauche</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((user, idx) => (
+                        <tr key={idx} className="border-b hover:bg-gray-50">
+                          <td className="px-4 py-2 font-medium">{user.username}</td>
+                          <td className="px-4 py-2">{user.nom}</td>
+                          <td className="px-4 py-2">{user.poste}</td>
+                          <td className="px-4 py-2 text-xs text-gray-600">{user.date_embauche}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
   // Navigation
   const Navbar = () => {
     const menuItems = [
@@ -663,7 +879,8 @@ const DeliveryManagementApp = () => {
       { id: 'commandes', label: 'Commandes', icon: ShoppingCart, roles: ['P001', 'P002'] },
       { id: 'livraisons', label: 'Livraisons', icon: Truck, roles: ['P002', 'P003'] },
       { id: 'articles', label: 'Articles', icon: Package, roles: ['P001', 'P002'] },
-      { id: 'utilisateurs', label: 'Utilisateurs', icon: Users, roles: ['P002'] }
+      { id: 'utilisateurs', label: 'Utilisateurs', icon: Users, roles: ['P002'] },
+      { id: 'schema', label: 'Schéma BD', icon: Database, roles: ['P002'] }
     ];
 
     const visibleItems = menuItems.filter(item => item.roles.includes(currentUser.codeposte));
@@ -738,6 +955,7 @@ const DeliveryManagementApp = () => {
         {currentView === 'livraisons' && <LivraisonsView />}
         {currentView === 'utilisateurs' && <UtilisateursView />}
         {currentView === 'articles' && <ArticlesView />}
+        {currentView === 'schema' && <SchemaView />}
       </div>
     </div>
   );
