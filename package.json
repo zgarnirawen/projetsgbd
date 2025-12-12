@@ -10,10 +10,19 @@
     "dev": "concurrently \"npm run server\" \"npm run client\"",
     "install-all": "npm install && cd client && npm install"
   },
-  "keywords": ["delivery", "management", "oracle", "react", "express"],
+  "keywords": [
+    "delivery",
+    "management",
+    "oracle",
+    "react",
+    "express"
+  ],
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "oracledb": "^6.10.0"
   }
 }
